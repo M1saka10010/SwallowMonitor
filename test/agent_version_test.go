@@ -11,6 +11,28 @@ import (
 	"time"
 )
 
+func TestAgentVersionHiddenForAnonymous(t *testing.T) {
+	st, mux := newTestApp(t, &model.Config{GitHub: model.GitHubConfig{ClientID: "client"}})
+	host, err := st.CreateHost("versioned", reportTestPublicKey("agent-version"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateInfo(host.PublicID, &model.SystemInfo{AgentVersion: "v1.2.3"}, `{"agentVersion":"v1.2.3"}`); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/hosts", "/api/hosts/" + host.PublicID} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, host.PublicID) {
+			t.Fatalf("%s: %d %s", path, rec.Code, body)
+		}
+		if strings.Contains(body, `"agentVersion"`) || strings.Contains(body, "v1.2.3") {
+			t.Errorf("%s exposed Agent version to anonymous visitor: %s", path, body)
+		}
+	}
+}
+
 func TestAgentVersionReportToHostAPI(t *testing.T) {
 	st, mux := newTestApp(t, nil)
 	host, err := st.CreateHost("versioned", reportTestPublicKey("agent-version"), nil)

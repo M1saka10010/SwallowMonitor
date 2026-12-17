@@ -19,6 +19,18 @@ type hostView struct {
 	*store.Host
 	Online bool `json:"online"`
 	Latest any  `json:"latest,omitempty"`
+	// Override the embedded fields so public responses omit them by default.
+	PublicKey    string  `json:"publicKey,omitempty"`
+	AgentVersion *string `json:"agentVersion,omitempty"`
+}
+
+func (s *Server) hostView(h *store.Host, latest any, now int64, canManage bool) hostView {
+	view := hostView{Host: h, Online: s.isOnline(h, now), Latest: latest}
+	if canManage {
+		view.PublicKey = h.PublicKey
+		view.AgentVersion = &h.AgentVersion
+	}
+	return view
 }
 
 // handleAPI routes /api/* requests.
@@ -395,14 +407,7 @@ func (s *Server) apiListHosts(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().Unix()
 	views := make([]hostView, 0, len(hosts))
 	for _, h := range hosts {
-		if !canManage {
-			h.PublicKey = ""
-		}
-		views = append(views, hostView{
-			Host:   h,
-			Online: s.isOnline(h, now),
-			Latest: latestByHost[h.PublicID],
-		})
+		views = append(views, s.hostView(h, latestByHost[h.PublicID], now, canManage))
 	}
 	writeJSON(w, http.StatusOK, views)
 }
@@ -421,15 +426,8 @@ func (s *Server) apiGetHost(w http.ResponseWriter, r *http.Request, publicID str
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	if !s.canManage(r) {
-		h.PublicKey = ""
-	}
 	latest, _ := s.store.LatestUsageContext(r.Context(), publicID)
-	writeJSON(w, http.StatusOK, hostView{
-		Host:   h,
-		Online: s.isOnline(h, time.Now().Unix()),
-		Latest: latest,
-	})
+	writeJSON(w, http.StatusOK, s.hostView(h, latest, time.Now().Unix(), s.canManage(r)))
 }
 
 func (s *Server) apiCreateHost(w http.ResponseWriter, r *http.Request) {

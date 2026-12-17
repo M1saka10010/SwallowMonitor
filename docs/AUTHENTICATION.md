@@ -23,7 +23,7 @@ devMode: false
 
 ## 已绑定设备：检查版本与升级
 
-- 详情页显示 `system_info.data.agentVersion` 最近一次上报值。发布构建使用 tag，本地构建默认 `dev`，缺失显示“未知”；也可在设备上运行 `swallow-agent -version`。版本是自报数据，不是完整性证明。
+- 仅登录后可在主机详情页查看 `system_info.data.agentVersion` 最近一次上报值。未登录时，主机列表和详情接口均不返回该字段。发布构建使用 tag，本地构建默认 `dev`，缺失显示“未知”；也可在设备上运行 `swallow-agent -version`。版本是自报数据，不是完整性证明。
 - 管理页经 `GET /api/agent/releases` 获取 Monitor 服务端缓存的官方 GitHub 正式发布列表，排除草稿、预发布和非法版本。版本可比较时按 SemVer 判断；缓存过期、检查失败、`dev` 或未知版本不能作为“已是最新”的依据。
 - **手动升级**：对受支持的已绑定 Linux 主机选择具有对应升级资产的 release，在目标主机执行面板生成的升级命令。升级不使用注册凭据，不换私钥。非标准 systemd 布局、Windows 或缺少资产时按 Agent 的部署方式手动更新。不要假设旧 tag 会补发新脚本。
 - **远程升级**：仅在 Agent 已显式启用维护能力时，才可从 Monitor 下发固定任务；见[远程维护](MAINTENANCE.md)。两种方式都应先备份，完成后验证版本与上报。
